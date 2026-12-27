@@ -26,10 +26,10 @@ public static class AdminSeeder
                 "Admin seed username and password are required.");
         }
 
-        if (password.Length < 12)
+        if (password.Length < 6)
         {
             throw new InvalidOperationException(
-                "Admin password must have at least 12 characters.");
+                "Admin password must have at least 6 characters.");
         }
 
         var admin = new User
