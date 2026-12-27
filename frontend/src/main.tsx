@@ -1,10 +1,13 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
+
 import { AuthProvider } from "./context/AuthContext";
 import { ERPProvider } from "./context/ERPContext";
+
 import App from "./App";
 import "./index.css";
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
@@ -14,5 +17,5 @@ createRoot(document.getElementById("root")!).render(
         </ERPProvider>
       </AuthProvider>
     </BrowserRouter>
-  </StrictMode>,
+  </StrictMode>
 );

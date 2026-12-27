@@ -58,16 +58,20 @@ export default function Sidebar({
           ))}
         </nav>
         <div className="sidebar-footer">
-          <span className="avatar">A</span>
+          <span className="avatar">
+            {user?.name.charAt(0).toUpperCase() || "A"}
+          </span>
+
           <div>
             <strong>{user?.name}</strong>
-            <small>Demo admin</small>
+            <small>Administrator</small>
           </div>
+
           <button
             className="icon-button"
-            onClick={logout}
-            title="Log out"
-            aria-label="Log out"
+            onClick={() => void logout()}
+            title="Sign out"
+            aria-label="Sign out"
           >
             <LogOut size={19} />
           </button>
