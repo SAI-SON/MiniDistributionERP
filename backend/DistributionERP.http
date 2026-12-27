@@ -1,0 +1,11 @@
+@DistributionERP_HostAddress = http://localhost:5224
+
+GET {{DistributionERP_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{DistributionERP_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
