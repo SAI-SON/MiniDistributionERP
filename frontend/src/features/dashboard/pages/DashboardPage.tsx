@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   TrendingUp,
   ShoppingCart,
@@ -10,56 +11,91 @@ import { Link } from "react-router-dom";
 import { useERP } from "../../../hooks/useERP";
 import StatCard from "../../../components/common/StatCard";
 import PageHeader from "../../../components/common/PageHeader";
-import WeeklySalesChart from "../components/WeeklySalesChart";
+import DashboardCharts from "../components/DashboardCharts";
 import RecentTransactions from "../components/RecentTransactions";
-import { getDashboardData } from "../dashboard.data";
+import {
+  getDashboardData,
+  type DashboardPeriod,
+} from "../dashboard.data";
 import { formatCurrency } from "../../../utils/formatCurrency";
+import "../dashboard.css";
+
+const PERIODS: { label: string; value: DashboardPeriod }[] = [
+  { label: "Today", value: "today" },
+  { label: "Last 7 Days", value: "7d" },
+  { label: "This Month", value: "month" },
+  { label: "All Time", value: "all" },
+];
+
 export default function DashboardPage() {
   const { store } = useERP();
-  const d = getDashboardData(store);
+  const [period, setPeriod] = useState<DashboardPeriod>("7d");
+  const d = getDashboardData(store, period);
+
   return (
     <>
       <PageHeader
         title="Dashboard"
-        subtitle="Monitor sales, purchases and inventory from one place."
+        subtitle="Analyze sales, purchases, collections, and inventory from one place."
         action={
           <Link className="btn btn-primary" to="/sales/new">
             <Plus size={18} /> New sale
           </Link>
         }
       />
+
+      <div className="analytics-toolbar">
+        <div className="analytics-presets">
+          {PERIODS.map((p) => (
+            <button
+              key={p.value}
+              type="button"
+              className={period === p.value ? "active" : ""}
+              onClick={() => setPeriod(p.value)}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <span className="analytics-range-label">
+          Period: {d.fromDate} to {d.toDate}
+        </span>
+      </div>
+
       <div className="stats-grid">
         <StatCard
-          title="Today's sales"
-          value={formatCurrency(d.sales)}
+          title="Period sales"
+          value={formatCurrency(d.metrics.totalSales)}
           icon={TrendingUp}
           color="teal"
-          description="Completed sales today"
+          description="Completed sales in period"
         />
         <StatCard
-          title="Today's purchases"
-          value={formatCurrency(d.purchases)}
+          title="Period purchases"
+          value={formatCurrency(d.metrics.totalPurchases)}
           icon={ShoppingCart}
           color="blue"
-          description="Completed purchases today"
+          description="Completed purchases in period"
         />
         <StatCard
           title="Customer outstanding"
-          value={formatCurrency(d.outstanding)}
+          value={formatCurrency(d.metrics.outstanding)}
           icon={Wallet}
           color="orange"
           description="Total pending payments"
         />
         <StatCard
           title="Active products"
-          value={d.products}
+          value={d.metrics.activeProducts}
           icon={Package}
           color="purple"
-          description="Products in your catalogue"
+          description={`${d.metrics.outOfStock} out of stock`}
         />
       </div>
+
+      <DashboardCharts data={d} />
+
       <div className="dashboard-grid">
-        <WeeklySalesChart days={d.days} />
         <section className="panel">
           <div className="section-heading">
             <div>
@@ -100,8 +136,9 @@ export default function DashboardPage() {
             </Link>
           </div>
         </section>
+
+        <RecentTransactions items={d.recent} />
       </div>
-      <RecentTransactions items={d.recent} />
     </>
   );
 }

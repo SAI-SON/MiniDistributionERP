@@ -39,7 +39,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<
             IPasswordHasher<User>,
             PasswordHasher<User>>();
-
+        services.AddScoped<DashboardAnalyticsService>();
         return services;
     }
 }

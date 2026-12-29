@@ -18,6 +18,10 @@ public class ProductService : IProductService
         _context = context;
     }
 
+    // =====================================
+    // Product Response Mapping
+    // =====================================
+
     private IQueryable<ProductResponseDto> Project(
         IQueryable<Product> query)
     {
@@ -36,6 +40,10 @@ public class ProductService : IProductService
             x.UpdatedAt));
     }
 
+    // =====================================
+    // Get All Products - Latest First
+    // =====================================
+
     public async Task<PaginatedResult<ProductResponseDto>>
         GetAllAsync(
             string? search,
@@ -47,6 +55,8 @@ public class ProductService : IProductService
     {
         var query = _context.Products.AsNoTracking();
 
+        // Search
+
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLowerInvariant();
@@ -56,28 +66,52 @@ public class ProductService : IProductService
                 x.ProductCode.ToLower().Contains(term));
         }
 
+        // Category Filter
+
         if (categoryId.HasValue)
+        {
             query = query.Where(x =>
                 x.CategoryId == categoryId.Value);
+        }
+
+        // Active Status Filter
 
         if (isActive.HasValue)
+        {
             query = query.Where(x =>
                 x.IsActive == isActive.Value);
+        }
+
+        // Latest Created Product First
 
         return await ServiceSupport.PaginateAsync(
-            Project(query.OrderBy(x => x.Name)
-                         .ThenBy(x => x.Id)),
-            pageNumber, pageSize, ct);
+            Project(
+                query.OrderByDescending(x => x.CreatedAt)
+                     .ThenByDescending(x => x.Id)
+            ),
+            pageNumber,
+            pageSize,
+            ct);
     }
 
+    // =====================================
+    // Get Product By ID
+    // =====================================
+
     public async Task<ProductResponseDto?> GetByIdAsync(
-        int id, CancellationToken ct)
+        int id,
+        CancellationToken ct)
     {
         return await Project(
-            _context.Products.AsNoTracking()
+            _context.Products
+                .AsNoTracking()
                 .Where(x => x.Id == id))
             .FirstOrDefaultAsync(ct);
     }
+
+    // =====================================
+    // Product Validation and Mapping
+    // =====================================
 
     private async Task ApplyProductDataAsync(
         Product product,
@@ -85,41 +119,65 @@ public class ProductService : IProductService
         CancellationToken ct)
     {
         var code = ServiceSupport.RequiredText(
-            request.ProductCode, "Product code", 30)
+            request.ProductCode,
+            "Product code",
+            30)
             .ToUpperInvariant();
+
+        // Duplicate Product Code Validation
 
         if (await _context.Products.AnyAsync(
             x => x.Id != product.Id &&
-                 x.ProductCode.ToUpper() == code, ct))
+                 x.ProductCode.ToUpper() == code,
+            ct))
         {
             throw new ConflictException(
                 "Product code already exists.");
         }
 
-        var categoryExists = await _context.Categories.AnyAsync(
-            x => x.Id == request.CategoryId &&
-                 (x.IsActive || x.Id == product.CategoryId), ct);
+        // Category Validation
+
+        var categoryExists =
+            await _context.Categories.AnyAsync(
+                x => x.Id == request.CategoryId &&
+                     (x.IsActive ||
+                      x.Id == product.CategoryId),
+                ct);
 
         if (!categoryExists)
+        {
             throw new BusinessRuleException(
                 "Select a valid active category.");
+        }
 
         product.ProductCode = code;
 
         product.Name = ServiceSupport.RequiredText(
-            request.Name, "Product name", 100);
+            request.Name,
+            "Product name",
+            100);
 
         product.CategoryId = request.CategoryId;
 
         product.Unit = ServiceSupport.RequiredText(
-            request.Unit, "Unit", 30);
+            request.Unit,
+            "Unit",
+            30);
 
-        product.PurchaseRate = ServiceSupport.ValidateMoney(
-            request.PurchaseRate, "Purchase rate");
+        product.PurchaseRate =
+            ServiceSupport.ValidateMoney(
+                request.PurchaseRate,
+                "Purchase rate");
 
-        product.SellingRate = ServiceSupport.ValidateMoney(
-            request.SellingRate, "Selling rate");
+        product.SellingRate =
+            ServiceSupport.ValidateMoney(
+                request.SellingRate,
+                "Selling rate");
     }
+
+    // =====================================
+    // Create Product
+    // =====================================
 
     public async Task<ProductResponseDto> CreateAsync(
         CreateProductDto request,
@@ -131,14 +189,23 @@ public class ProductService : IProductService
             IsActive = true
         };
 
-        await ApplyProductDataAsync(product, request, ct);
+        await ApplyProductDataAsync(
+            product,
+            request,
+            ct);
 
         _context.Products.Add(product);
 
         await _context.SaveChangesAsync(ct);
 
-        return (await GetByIdAsync(product.Id, ct))!;
+        return (await GetByIdAsync(
+            product.Id,
+            ct))!;
     }
+
+    // =====================================
+    // Update Product
+    // =====================================
 
     public async Task<ProductResponseDto> UpdateAsync(
         int id,
@@ -146,28 +213,44 @@ public class ProductService : IProductService
         CancellationToken ct)
     {
         var product = await _context.Products
-            .FirstOrDefaultAsync(x => x.Id == id, ct)
+            .FirstOrDefaultAsync(
+                x => x.Id == id,
+                ct)
             ?? throw new NotFoundException(
                 "Product not found.");
 
-        await ApplyProductDataAsync(product, request, ct);
+        await ApplyProductDataAsync(
+            product,
+            request,
+            ct);
 
         product.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync(ct);
 
-        return (await GetByIdAsync(id, ct))!;
+        return (await GetByIdAsync(
+            id,
+            ct))!;
     }
 
+    // =====================================
+    // Activate or Deactivate Product
+    // =====================================
+
     public async Task ChangeStatusAsync(
-        int id, bool isActive, CancellationToken ct)
+        int id,
+        bool isActive,
+        CancellationToken ct)
     {
         var product = await _context.Products
-            .FirstOrDefaultAsync(x => x.Id == id, ct)
+            .FirstOrDefaultAsync(
+                x => x.Id == id,
+                ct)
             ?? throw new NotFoundException(
                 "Product not found.");
 
         product.IsActive = isActive;
+
         product.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync(ct);
